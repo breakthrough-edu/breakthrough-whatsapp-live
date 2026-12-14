@@ -117,6 +117,7 @@ echo '{}' > "$LIVE/commands/probe-claude.json"
 
 Within seconds the daemon takes the file, deletes it, and calls one minimal `claude -p` with the same cage flags as a real run (one tiny model call). Wait about a minute. Writes: `live/runs/probe-<time>/` with `cmd.txt`, `stdout.jsonl` and `stderr.txt`, plus `sample.txt` only when the probe hung for 90 seconds.
 
+- `stderr.txt` says `error: unknown option '--tools'` (`cat "$(ls -td "$LIVE"/runs/probe-* | head -1)/stderr.txt"`): the Claude Code on this Mac is too old for the kit. Update it on the owner's yes (`claude update`, or the way it was installed), probe again.
 - `sample.txt` exists and its stack sits in `__open`: node lacks Full Disk Access (C0 step 6, `references/pitfalls.md`, pit 1). Grant it to the node `bin.node` names, restart with `wa_setup.py restart` (step 11 shows the command), probe again.
 - The output names a login problem: open Claude Code in the terminal on this Mac itself (not over ssh), log in, probe again.
 
@@ -235,7 +236,7 @@ Run each probe with the station's opening block in front of it, at the point its
    sqlite3 -readonly "$LIVE/state.sqlite" "select decision, count(*) from inbound_log group by decision"
    sqlite3 -readonly "$LIVE/state.sqlite" "select count(*) from runs"
    ```
-9. **Claude answers from launchd, inside the cage, without Claude memory** (after step 8). Pass: `cmd.txt stderr.txt stdout.jsonl` and no `sample.txt`; `"is_error":false`; a tools list holding only `Read`, `Glob` and `Grep` (`TodoWrite` may appear); `0` cage breaches; the memory line `probe-claude: init 没有 memory_paths (Claude 记忆关着)` (no memory paths in the init event: Claude memory is off). `probe-claude: MEMORY LOADED` fails this check (`references/pitfalls.md`, pit 14), and so does `probe-claude: 没有 init 事件, 记忆开关查不到` (no init event: claude did not start properly, so memory cannot be judged).
+9. **Claude answers from launchd, inside the cage, without Claude memory** (after step 8). Pass: `cmd.txt stderr.txt stdout.jsonl` and no `sample.txt`; `"is_error":false`; a tools list holding exactly `Read`, `Glob` and `Grep`; `0` cage breaches; the memory line `probe-claude: init 没有 memory_paths (Claude 记忆关着)` (no memory paths in the init event: Claude memory is off). `probe-claude: MEMORY LOADED` fails this check (`references/pitfalls.md`, pit 14), and so does `probe-claude: 没有 init 事件, 记忆开关查不到` (no init event: claude did not start properly, so memory cannot be judged).
    ```sh
    P=$(ls -td "$LIVE"/runs/probe-* | head -1); ls "$P"
    tail -1 "$P/stdout.jsonl" | grep -o '"is_error":[a-z]*'

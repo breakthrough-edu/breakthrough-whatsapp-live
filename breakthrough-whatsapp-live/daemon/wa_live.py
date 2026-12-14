@@ -74,7 +74,7 @@ import uuid
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 HOME = Path.home()
 DAEMON_DIR = Path(__file__).resolve().parent
 PAYLOAD = DAEMON_DIR.parent                     # 安装包根 (daemon/ 的上一层)
@@ -153,7 +153,8 @@ def audio_type():
     return v if isinstance(v, int) else 3
 
 
-# ⛔ --allowedTools 只加不减; 真正关门的是这份黑名单 + settings 的 deny + 下面的 cage check。
+# ⛔ --allowedTools 只加不减。真正关门的是 --tools (只载入 ALLOW_TOOLS, 平台以后新加的内建工具一概进不来);
+# 这份黑名单 + settings 的 deny 是第二层, 下面的 cage check 是警报 (--tools 哪天失效它会喊)。
 # settings 模板 (templates/claude-settings.json) 的工具 deny 跟这份一致; daemon 起跑时两份取并集, 少了哪个在 log 喊。
 DENY_TOOLS = [
     "Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "WebSearch", "Task", "Agent", "Skill",
@@ -163,7 +164,7 @@ DENY_TOOLS = [
     "EnterWorktree", "ExitWorktree", "DesignSync", "ReportFindings", "ToolSearch", "Artifact",
 ]
 ALLOW_TOOLS = ["Read", "Glob", "Grep"]
-EXPECTED_TOOLS = set(ALLOW_TOOLS) | {"TodoWrite"}
+EXPECTED_TOOLS = set(ALLOW_TOOLS)   # 有 --tools 就只载入这三个; 多出任何一个 (TodoWrite 也算) 就是 --tools 没生效
 APPEND_SYSTEM = ("你在 headless 模式跑, 没有人可以问, 自己判断做完。只吐一个 JSON 物件, 不要 markdown 栅栏, "
                  "不要任何前后文字。可以用 Read 打开阅读包里列出的图片路径与第二大脑候选档路径; 除此之外不要探索档案系统。")
 DOSSIER_APPEND_SYSTEM = ("你在 headless 模式跑, 没有人可以问, 自己判断做完。只输出档的全文 (第一行 <!-- file: X.md -->, "
@@ -2165,6 +2166,8 @@ class Brain(object):
                 "--model", model, "--settings", str(self.settings), "--strict-mcp-config",
                 "--no-session-persistence", "--permission-mode", "default",
                 "--allowedTools", " ".join(ALLOW_TOOLS), "--disallowedTools", " ".join(self.deny_tools),
+                # --tools 是真正的白名单; 它吃多个值, 后面必须紧跟另一个 flag (这里是 --max-turns), 不能紧跟 prompt
+                "--tools", ",".join(ALLOW_TOOLS),
                 # 不给 add-dir, cwd 也不放 Documents: launchd 底下开 TCC 路径会卡死。脑用 Read 开对话包里列的图片路径是通的 (node 当家长时成立)。
                 "--max-turns", str(int(max_turns))]
 
@@ -6323,6 +6326,11 @@ def selftest():
         check("设定档挡下的读取记进 permission_denials (工具名 + 路径), 没多载工具不算破笼",
               pdone and pdone.get("permission_denials") == ["Read /tmp/secret-probe/credentials-probe.txt"] and pbreach == [],
               (pdone or {}).get("permission_denials"))
+        tw = "\n".join(json.dumps(x) for x in [
+            {"type": "system", "subtype": "init", "tools": ["Glob", "Grep", "McpTaskCheck", "Read", "TodoWrite"]},
+            {"type": "result", "subtype": "success", "is_error": False, "result": "ok"}])
+        check("init 多载了任何工具 (平台新加的、TodoWrite 也算) 都是破笼", Brain.parse_stream(tw)[1] == ["McpTaskCheck", "TodoWrite"],
+              Brain.parse_stream(tw)[1])
         check("没有 assistant 文字段时 answer_text 照旧回 result", pdone and answer_text(pdone) == "can't", (pdone or {}).get("_text"))
         # 撞到单轮输出上限: claude 自动续写, result 只装最后一段 (真 claude 2.x 的形状: 续写提示是 isSynthetic 的 user 文字)
         part1 = "# 人物档\n\n" + "前半段的正文。" * 400
@@ -6694,6 +6702,10 @@ def selftest():
         check("拒读探测: 提示叫脑读 secrets/deny-canary.txt (不碰 token 档), 只准回 DENIED 或 READ_OK, 用脑的笼子旗标",
               str(canary) in prompt_ and "DENIED" in prompt_ and "READ_OK" in prompt_ and "claude-bot.env" not in prompt_
               and "--settings" in (seen_args[0] if seen_args else []) and "--disallowedTools" in (seen_args[0] if seen_args else []), prompt_[:200])
+        a0 = seen_args[0] if seen_args else []
+        check("笼子旗标: --tools 是真正的白名单, 值正好是 Read,Glob,Grep, 后面紧跟 --max-turns (不会吃掉 prompt)",
+              "--tools" in a0 and a0.index("--tools") + 2 < len(a0) and a0[a0.index("--tools") + 1] == "Read,Glob,Grep"
+              and a0[a0.index("--tools") + 2] == "--max-turns", a0[-6:])
         check("拒读探测: 每个探测档记成一个 kind probe 的 run, runs.denials 有那次读取, log 每个夹各说一行挡下了",
               pr and pr.get("blocked") is True and len(prows) >= 3 and all(r_["ok"] == 1 and "deny-canary" in (r_["denials"] or "") for r_ in prows[:3])
               and "read_canary [secrets]: 读取被挡下" in logtext and "read_canary [transcripts-cache]: 读取被挡下" in logtext

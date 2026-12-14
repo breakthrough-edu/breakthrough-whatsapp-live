@@ -2,6 +2,10 @@
 
 Every seed in this folder carries a stamp `<!-- seed: breakthrough-whatsapp-live daemon/templates/<file> v<version> -->` (JSON seeds carry it in `"_seed"`). The owner's copies live in `<live>/prompts/` and `<live>/topic-map.json` and keep the stamp of the version they were copied from. After `npx skills update`, `install/update.md` reads this file to tell the owner what changed between their copy's version and the new seed, and merges section by section with the owner's yes. The maintainer bumps a seed's version and adds an entry here whenever its text changes.
 
+## v1.4.2 and v1.4.1
+
+- No file in this folder changed: both releases are fixes in the daemon's code. Nothing to merge.
+
 ## v1.4.0
 
 - `claude-settings.json` (rendered, not an owner copy): one new Read deny rule, `<home>/vault-write-backups/**`, and the `_comment` names it. That folder holds the copies the Today page's write button takes of the owner's task files before it changes them, so no run reads them; the brain loses nothing, since it reads the vault itself where it may. The template now has 28 Read deny rules. `seed-status` shows `template newer` on an install rendered from the earlier template; `install/update.md`, step 6, renders it again and keeps the owner's own rules.

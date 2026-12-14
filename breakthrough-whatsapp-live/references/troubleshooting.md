@@ -416,7 +416,7 @@ In queue mode a refusal shows the same way after `wa_vault_write.py --apply-pend
 
 ## Cage breach
 
-A push `🚨 [WA live] ... cage breach: 载入了不该有的工具 <tools>` means a run loaded a tool outside Read, Glob and Grep (`TodoWrite` is tolerated). The run still happened; the tool list is the finding.
+A push `🚨 [WA live] ... cage breach: 载入了不该有的工具 <tools>` means a run loaded a tool outside Read, Glob and Grep (any extra name counts, `TodoWrite` included). The run still happened; the tool list is the finding. With `--tools` on the command line (it is, from 1.4.2 on) only those three can load, so a breach means `--tools` did not take: check the newest `runs/*/claude.cmd.txt` (or the probe's `cmd.txt`) holds `--tools Read,Glob,Grep`.
 
 ```sh
 sqlite3 -readonly "$LIVE/state.sqlite" "select id, kind, name, cage_breach from runs where cage_breach not in ('', '[]') order by id desc limit 5"
@@ -426,7 +426,9 @@ grep -e "CAGE BREACH" -e "claude-settings.json" "$LIVE/wa_live.log" | tail -5
 
 - `claude-settings.json 的 deny 少了 <tools> (命令列照挡; 下次 wa_setup.py init 补齐)`: the rendered settings are older than the code. Move `live/claude-settings.json` aside, run `init` to render it again, merge any edit the owner made, restart.
 - `claude-settings.json 没有任何 Read(...) 路径 deny: 脑读得到推播钥匙与设定档, 重跑 wa_setup.py init`: the Read deny rules are gone; the same fix, then the canary in `references/pitfalls.md`, pit 10.
-- A new tool name after a Claude Code update: the kit's deny list does not know it yet. Report it upstream with the tool name; until a fixed kit ships, pause the doorbell (`doorbell.enabled` false) if the tool can write or reach the network.
+- A new tool name after a Claude Code update, on a kit older than 1.4.2: that kit closes the door with the deny list only, which does not know the new name. Update the kit (it passes `--tools`, so new tools never load); until then, pause the doorbell (`doorbell.enabled` false) if the tool can write or reach the network.
+- Every run fails with `error: unknown option '--tools'` (for the probe of `install/C2-daemon.md`, step 8, the line is in the probe folder's `stderr.txt`): the Claude Code on this Mac is older than the `--tools` flag. Update Claude Code, then send the probe again; no restart is needed. These failures do not open the circuit breaker, so the messages that arrived meanwhile are not queued and nothing runs them again: on the board, for each chat whose run failed, press Judge now or, on a chat judged before, Full re-judge under Brain memory.
+- The warning sits in the evening push, not on a run: an evening job kept from before 1.3.0 runs its own old script, which has the deny list only. It is retired: remove it with `install/update.md`, step 8b.
 
 ## MEMORY LOADED in the log
 

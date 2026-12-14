@@ -172,9 +172,9 @@ Pass: one definition of each function, in the file named; the callers are two li
 
 **What happens** A model's refusal is not evidence of a locked tool set; compare the tool list the CLI reports. That list can still include tools that start sub-agents, schedule jobs on the machine and message other sessions. A rule written only into one program's notes protects only that program.
 
-**Why** `--allowedTools` adds tools; it does not restrict the session to that list. What closes the door is `--disallowedTools` plus the settings file's deny list, and a deny list only closes the names you know, while the platform keeps adding tools. A model saying "I don't have that tool" is the model repeating its prompt, not the harness reporting what is loaded.
+**Why** `--allowedTools` adds tools; it does not restrict the session to that list. `--disallowedTools` plus the settings file's deny list close only the names you know, while the platform keeps adding tools: a Claude Code update that adds a built-in tool puts it straight into every run of a cage built on a deny list. What closes the door is `--tools`, which loads only the tools it names. A model saying "I don't have that tool" is the model repeating its prompt, not the harness reporting what is loaded.
 
-**Where the guard lives** `Brain.call_claude` passes `--disallowedTools` with the `DENY_TOOLS` list, `--settings` with `live/claude-settings.json` (rendered from `daemon/templates/claude-settings.json`: the same deny list, all hooks disabled) and `--strict-mcp-config` (no MCP servers); it reads the tool list from the stream's init event, compares it with `EXPECTED_TOOLS`, and anything extra is logged as `CAGE BREACH`, stored in `runs.cage_breach` and pushed even in `errors` mode. The list in code and the list in the settings template change together. The same check on person note runs (`Dossier.call_claude`) is listed in `references/troubleshooting.md` if your version lacks it.
+**Where the guard lives** `Brain.claude_base_args` (shared by the brain, the person note runs and the probe) passes `--tools Read,Glob,Grep` as the real allowlist (it takes several values, so it is always followed by another flag, never by the prompt), then, as a second layer, `--disallowedTools` with the `DENY_TOOLS` list, `--settings` with `live/claude-settings.json` (rendered from `daemon/templates/claude-settings.json`: the same deny list, all hooks disabled) and `--strict-mcp-config` (no MCP servers); it reads the tool list from the stream's init event, compares it with `EXPECTED_TOOLS` (exactly Read, Glob and Grep), and anything extra is logged as `CAGE BREACH`, stored in `runs.cage_breach` and pushed even in `errors` mode. The list in code and the list in the settings template change together. The same check on person note runs (`Dossier.call_claude`) is listed in `references/troubleshooting.md` if your version lacks it.
 
 **How to check it still holds** (one **model call**)
 
@@ -186,7 +186,7 @@ grep -c "CAGE BREACH" "$LIVE/wa_live.log"
 sqlite3 -readonly "$LIVE/state.sqlite" "select count(*) from runs where cage_breach is not null and cage_breach not in ('', '[]')"
 ```
 
-Pass: the loaded list holds only `Read`, `Glob` and `Grep` (`TodoWrite` may appear), and both counts are 0. Ask the harness what is loaded; never ask the model.
+Pass: the loaded list holds exactly `Read`, `Glob` and `Grep`, and both counts are 0. On an install updated from before 1.4.2 the counts may hold older breaches, which stay as history: there, pass when neither count grows after the restart that loaded 1.4.2. Ask the harness what is loaded; never ask the model.
 
 ## 8 · A fresh state database replays old messages
 
